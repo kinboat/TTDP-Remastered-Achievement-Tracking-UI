@@ -12,7 +12,21 @@ F10 is unbound in the game's default controls. The panel hides along with the re
 
 ## Install
 
-Subscribe on the Steam Workshop, or build it yourself:
+### From the Steam Workshop
+
+Subscribe to the mod on the Steam Workshop. The game installs it for you.
+
+### From a GitHub release
+
+1. Download `achievement_ui_tracker.kpf` from the [Releases](../../releases/latest) page.
+2. Open the game's install folder: in Steam, right-click **Thief: The Dark Project Remastered** and choose **Manage > Browse local files**.
+3. Open the `mods` folder there. Create it if it doesn't exist.
+4. Put `achievement_ui_tracker.kpf` in `mods`. Don't unzip it; the game reads the `.kpf` as-is.
+5. Start, or restart, the game.
+
+To update, replace the file with the newer one. To uninstall, delete it.
+
+### Build from source
 
 ```powershell
 .\build.ps1            # builds achievement_ui_tracker.kpf
