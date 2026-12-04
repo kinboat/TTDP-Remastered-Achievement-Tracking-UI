@@ -1,0 +1,28 @@
+# Achievement UI Tracker
+
+A mod for **Thief: The Dark Project Remastered** that shows achievement progress during a mission.
+
+Press **F10** to show or hide the panel. It shows:
+
+- **Loot** collected in this mission out of the mission's total possible loot
+- **Playthrough progress** for Rest in Pieces, Pleasant Dreams, Subtle Entrance, Breaking and Entering, Spend money to make money, Aerial Assault and Lights Out
+- Whether the run is **still eligible** for Pacifist, Master Thief and Expert. Runs started from mission select are shown as ineligible for Pacifist and Master Thief.
+
+F10 is unbound in the game's default controls. The panel hides along with the rest of the interface.
+
+## Install
+
+Subscribe on the Steam Workshop, or build it yourself:
+
+```powershell
+.\build.ps1            # builds achievement_ui_tracker.kpf
+.\build.ps1 -Install   # also copies it into the game's mods folder
+```
+
+`-Install` assumes the default Steam path (`C:\Program Files (x86)\Steam\steamapps\common\Thief The Dark Project Remastered`). Edit `build.ps1` if your game is installed elsewhere.
+
+## How it works
+
+The script (`mod/sq_scripts/achievement_ui_tracker.nut`) draws a Squirrel overlay and reads the game's own stat counters (quest variables). The game adds a mission's stats to the playthrough totals only when the mission ends, so live progress is the playthrough total plus the current mission's count. Live loot is the value of the loot the player is carrying.
+
+Loot totals per mission are stored in a table at the top of the script. Fan missions don't have totals, so they show `?`.
