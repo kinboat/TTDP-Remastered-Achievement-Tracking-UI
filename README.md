@@ -39,4 +39,6 @@ To update, replace the file with the newer one. To uninstall, delete it.
 
 The script (`mod/sq_scripts/achievement_ui_tracker.nut`) draws a Squirrel overlay and reads the game's own stat counters (quest variables). The game adds a mission's stats to the playthrough totals only when the mission ends, so live progress is the playthrough total plus the current mission's count. Live loot is the value of the loot the player is carrying.
 
-Loot totals per mission are stored in a table at the top of the script. Fan missions don't have totals, so they show `?`.
+Loot totals per mission are stored in a table at the top of the script, checked against the game's own end-of-mission screens on Expert. Fan missions don't have totals, so they show `?`.
+
+**The Lost City** always shows a total of 3205. That total includes the three masks for the Side Quest achievement, which are only worth anything if you buy the papyrus from Gervasius in the shop before the mission. If you skip the papyrus, the game's own total for the mission is 2845, so the panel's total will be 360 higher than you can collect.
