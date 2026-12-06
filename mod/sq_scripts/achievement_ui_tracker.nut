@@ -70,10 +70,32 @@ class AUTTracker extends IDarkOverlayHandler
 	m_lootMax     = -1;     // -1 = unknown map (e.g. fan missions)
 	m_sawKeyDown  = false;
 
+	// --- Keybind -------------------------------------------------------------------------------------------
+
+	function BoundKeyLabel()
+	{
+		try {
+			local desc = DarkUI.DescribeKeyBinding("set aut_toggle 1");
+			if (desc != null) return desc.tostring();
+		} catch (e) {
+		}
+		return "";
+	}
+
+	function HasCustomBind()
+	{
+		try {
+			return DarkUI.IsCommandBound("set aut_toggle 1");
+		} catch (e) {
+		}
+		return false;
+	}
+
 	// --- Input ---------------------------------------------------------------------------------------------
 
 	function HandleKey(ch, keycode)
 	{
+		if (HasCustomBind()) return false;
 		if ((keycode & (0xFF | AUT_KEY_SPECIAL)) != AUT_TOGGLE_KEY) return false;
 
 		local isDown = (keycode & KB_FLAG_DOWN) != 0;
@@ -92,8 +114,15 @@ class AUTTracker extends IDarkOverlayHandler
 	{
 		if (m_failed) return;
 
-		// Ensure HandleKey is called even when no other mod has requested keyboard input.
-		DarkOverlay.SetKeyboardInputCapture(true);
+		if (Engine.ConfigIsDefined("aut_toggle")) {
+			Debug.Command("unset", "aut_toggle");
+			::g_AUTVisible = !::g_AUTVisible;
+		}
+
+		// Only capture raw F10 keypresses when no user.bnd toggle key is bound.
+		if (!HasCustomBind()) {
+			DarkOverlay.SetKeyboardInputCapture(true);
+		}
 
 		if (!::g_AUTVisible) return;
 		if (Q("HideInterface") != 0) return;
@@ -247,7 +276,9 @@ class AUTTracker extends IDarkOverlayHandler
 			}
 			y += lineH;
 		}
-		Text("F10: hide", AUT_PANEL_X, y + lineH / 2, COLOR_NOTE);
+		local bound = BoundKeyLabel();
+		local hint = (bound != "") ? (bound + ": hide") : "F10: hide";
+		Text(hint, AUT_PANEL_X, y + lineH / 2, COLOR_NOTE);
 	}
 
 	function Text(text, x, y, color)
