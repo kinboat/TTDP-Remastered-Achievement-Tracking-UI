@@ -8,6 +8,15 @@
 //	    Breaking and Entering, Spend money to make money, Aerial Assault and Lights Out
 //	  - whether the run is still eligible for Pacifist, Master Thief and Expert
 //
+//	Pacifist, Master Thief and Expert are judged by the game when the campaign ends (after the final
+//	cutscene), all in one check in the executable:
+//	  Pacifist      DrSCmDmgDeal <= 19
+//	  Master Thief  DrSCmLootTotal != 0 && DrSCmLoot == DrSCmLootTotal
+//	  Expert        DrAchMinDifficulty >= 2
+//	None of these looks at where the run started, so a mission-select run can still earn Pacifist, and
+//	Master Thief as long as it includes a mission with loot. Mission-select runs start with
+//	DrAchMinDifficulty at 0, so they can't earn Expert.
+//
 //	F10 is unbound in the game's default controls (F1-F9 are inventory shortcuts).
 //
 //	All values come from the game's own stat counters (quest variables). The game only adds a
@@ -23,10 +32,11 @@ const AUT_PANEL_X     = 40;      // panel position (pixels from the top-left cor
 const AUT_PANEL_Y     = 120;
 
 // Total possible loot per map file. Map files follow strings/english/TITLES.STR (title_N = missN.mis).
+// These are the Expert totals; missions whose total changes with difficulty are listed below.
 ::g_AUTLootTotals <- {
 	miss1  = 50,     // A Keeper's Training
 	miss2  = 1429,   // Lord Bafford's Manor
-	miss3  = 1938,   // Break from Cragscleft Prison (per the game's own Normal end-of-mission screen; 1688 on Expert, see below)
+	miss3  = 1688,   // Break from Cragscleft Prison
 	miss4  = 2450,   // Down in the Bonehoard
 	miss5  = 2705,   // Assassins
 	miss15 = 2716,   // Thieves' Guild
@@ -37,22 +47,21 @@ const AUT_PANEL_Y     = 120;
 	miss17 = 2920,   // Song of the Caverns
 	miss10 = 2758,   // Undercover
 	miss11 = 2126,   // Return to the Cathedral
-	miss12 = 1980,   // Escape!
+	miss12 = 1980,   // Escape! (plus the purse holding the previous mission's loot, added in UpdateLootMax)
 	miss13 = 100,    // Strange Bedfellows
 	miss14 = 0,      // Into the Maw of Chaos
 };
 
-// Totals that differ on Expert (difficulty 2).
-::g_AUTLootTotalsExpert <- {
-	miss3  = 1688,   // Break from Cragscleft Prison
+// Totals on Normal (difficulty 0) and Hard (difficulty 1), where they differ from Expert.
+::g_AUTLootTotalsNormal <- {
+	miss3  = 1938,   // Break from Cragscleft Prison
+	miss4  = 2265,   // Down in the Bonehoard
+	miss7  = 2835,   // The Haunted Cathedral
 };
-
-// Position of each map in the campaign (A Keeper's Training = 0). A run that started at the beginning
-// has finished exactly this many missions (DrSCmMissions) when it reaches the map; a run started from
-// mission select has finished fewer, so it can't count as a full playthrough.
-::g_AUTMissionIndex <- {
-	miss1 = 0, miss2 = 1, miss3 = 2, miss4 = 3, miss5 = 4, miss15 = 5, miss6 = 6, miss7 = 7,
-	miss16 = 8, miss9 = 9, miss17 = 10, miss10 = 11, miss11 = 12, miss12 = 13, miss13 = 14, miss14 = 15,
+::g_AUTLootTotalsHard <- {
+	miss3  = 1738,   // Break from Cragscleft Prison
+	miss4  = 2215,   // Down in the Bonehoard
+	miss7  = 2835,   // The Haunted Cathedral
 };
 
 // Panel visibility survives script reloads (e.g. moving to the next mission).
@@ -156,9 +165,12 @@ class AUTTracker extends IDarkOverlayHandler
 			return;
 		}
 		m_lootMax = ::g_AUTLootTotals[map];
-		if (Difficulty() == 2 && map in ::g_AUTLootTotalsExpert) {
-			m_lootMax = ::g_AUTLootTotalsExpert[map];
-		}
+		local diff = Difficulty();
+		if (diff == 0 && map in ::g_AUTLootTotalsNormal) m_lootMax = ::g_AUTLootTotalsNormal[map];
+		if (diff == 1 && map in ::g_AUTLootTotalsHard)   m_lootMax = ::g_AUTLootTotalsHard[map];
+		// Escape!: a purse (script LastMissionLoot) hands back the loot from the previous mission, and the
+		// game counts it in this mission's total. Its value is the money the mission started with.
+		if (map == "miss12") m_lootMax += Q("DrSMoneyStart");
 		print("[AchievementUITracker] " + map + ": total possible loot " + m_lootMax);
 	}
 
@@ -202,14 +214,15 @@ class AUTTracker extends IDarkOverlayHandler
 		}
 		local damage = Q("DrSCmDmgDeal") + Q("DrSDmgDealt");
 		local missed = Q("DrSCmLootTotal") - Q("DrSCmLoot");
-		local fullRun = !(m_map in ::g_AUTMissionIndex) || Q("DrSCmMissions") >= ::g_AUTMissionIndex[m_map];
 		rows.push(["Still eligible this playthrough?"]);
-		if (fullRun) {
-			eligible("Pacifist",     damage < 20,  "damage dealt " + damage + ", must stay under 20");
-			eligible("Master Thief", missed <= 0,  "loot missed in finished missions: " + (missed > 0 ? missed : 0));
+		eligible("Pacifist", damage < 20, "damage dealt " + damage + ", must stay under 20");
+		if (missed > 0) {
+			eligible("Master Thief", false, "loot missed in finished missions: " + missed);
+		} else if (Q("DrSCmLootTotal") == 0 && m_lootMax == 0) {
+			// The game needs a non-zero campaign loot total, so a run that only plays the final mission can't earn it.
+			eligible("Master Thief", false, "no loot in this run");
 		} else {
-			eligible("Pacifist",     false, "run started from mission select");
-			eligible("Master Thief", false, "run started from mission select");
+			eligible("Master Thief", true, "loot missed in finished missions: 0");
 		}
 		// DrAchMinDifficulty (lowest difficulty played this run) doesn't exist until the game first records
 		// it, e.g. in A Keeper's Training on a new game; until then the current difficulty is the minimum.
